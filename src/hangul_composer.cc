@@ -1,8 +1,8 @@
 // Copyright 2026 Playidea Lab
 
-#include "hangul_nfc_fix/hangul_composer.h"
+#include "fix_hangul_filename/hangul_composer.h"
 
-namespace hangul_nfc_fix {
+namespace fix_hangul_filename {
 namespace {
 
 // Constants from Unicode Standard Section 3.12.
@@ -74,4 +74,4 @@ std::wstring ComposeHangul(std::wstring_view text) {
   return result;
 }
 
-}  // namespace hangul_nfc_fix
+}  // namespace fix_hangul_filename

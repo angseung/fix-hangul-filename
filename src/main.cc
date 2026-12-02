@@ -1,6 +1,6 @@
 // Copyright 2026 Playidea Lab
 //
-// hangul_nfc_fix: renames files and folders whose names contain decomposed
+// fix-hangul-filename: renames files and folders whose names contain decomposed
 // (NFD) Hangul jamo to the composed (NFC) form. Dry run by default.
 
 #include <filesystem>
@@ -8,14 +8,14 @@
 #include <string>
 #include <vector>
 
-#include "hangul_nfc_fix/name_fixer.h"
+#include "fix_hangul_filename/name_fixer.h"
 
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
-#ifndef HANGUL_NFC_FIX_VERSION
-#define HANGUL_NFC_FIX_VERSION "dev"
+#ifndef FIX_HANGUL_FILENAME_VERSION
+#define FIX_HANGUL_FILENAME_VERSION "dev"
 #endif
 
 namespace fs = std::filesystem;
@@ -27,7 +27,7 @@ constexpr int kExitFailure = 1;
 constexpr int kExitUsage = 2;
 
 void PrintUsage(std::ostream& out) {
-  out << "Usage: hangul_nfc_fix [options] <directory>\n"
+  out << "Usage: fix-hangul-filename [options] <directory>\n"
          "\n"
          "Recursively finds files and folders under <directory> whose names\n"
          "contain decomposed Hangul (NFD, e.g. created on macOS) and renames\n"
@@ -41,7 +41,7 @@ void PrintUsage(std::ostream& out) {
 
 int Run(const std::vector<std::string>& args,
         const std::vector<fs::path>& raw_args) {
-  hangul_nfc_fix::FixOptions options;
+  fix_hangul_filename::FixOptions options;
   fs::path root;
   bool has_root = false;
 
@@ -53,7 +53,8 @@ int Run(const std::vector<std::string>& args,
       PrintUsage(std::cout);
       return kExitOk;
     } else if (arg == "--version") {
-      std::cout << "hangul_nfc_fix " << HANGUL_NFC_FIX_VERSION << '\n';
+      std::cout << "fix-hangul-filename " << FIX_HANGUL_FILENAME_VERSION
+                << '\n';
       return kExitOk;
     } else if (!arg.empty() && arg[0] == '-') {
       std::cerr << "Unknown option: " << arg << "\n\n";
@@ -76,20 +77,21 @@ int Run(const std::vector<std::string>& args,
 
   std::error_code ec;
   if (!fs::is_directory(root, ec)) {
-    std::cerr << "Not a directory: " << hangul_nfc_fix::ToUtf8(root) << '\n';
+    std::cerr << "Not a directory: " << fix_hangul_filename::ToUtf8(root)
+              << '\n';
     return kExitUsage;
   }
   root = fs::absolute(root, ec).lexically_normal();
 
-  std::cout << "Root : " << hangul_nfc_fix::ToUtf8(root) << '\n'
+  std::cout << "Root : " << fix_hangul_filename::ToUtf8(root) << '\n'
             << "Mode : "
             << (options.apply ? "FIX (renaming)" : "DRY RUN (no changes)")
             << "\n\n";
 
-  hangul_nfc_fix::FixStats stats;
-  const std::vector<hangul_nfc_fix::RenamePlan> plans =
-      hangul_nfc_fix::CollectRenamePlans(root, std::cerr, &stats);
-  hangul_nfc_fix::ExecutePlans(plans, root, options, std::cout, &stats);
+  fix_hangul_filename::FixStats stats;
+  const std::vector<fix_hangul_filename::RenamePlan> plans =
+      fix_hangul_filename::CollectRenamePlans(root, std::cerr, &stats);
+  fix_hangul_filename::ExecutePlans(plans, root, options, std::cout, &stats);
 
   std::cout << "\nScanned    : " << stats.scanned << '\n'
             << "Candidates : " << stats.candidates << '\n';
@@ -114,7 +116,7 @@ int wmain(int argc, wchar_t* argv[]) {
   std::vector<fs::path> raw_args;
   for (int i = 1; i < argc; ++i) {
     raw_args.emplace_back(argv[i]);
-    args.push_back(hangul_nfc_fix::ToUtf8(raw_args.back()));
+    args.push_back(fix_hangul_filename::ToUtf8(raw_args.back()));
   }
   return Run(args, raw_args);
 }
