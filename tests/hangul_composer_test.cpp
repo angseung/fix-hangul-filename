@@ -2,9 +2,9 @@
 
 #include "fix_hangul_filename/hangul_composer.h"
 
-#include <gtest/gtest.h>
-
 #include <string>
+
+#include <gtest/gtest.h>
 
 namespace fix_hangul_filename {
 namespace {
