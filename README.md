@@ -1,6 +1,7 @@
-# hangul_nfc_fix
+# fix-hangul-filename
 
 A small Windows command-line tool that fixes **decomposed Hangul file names**.
+The executable is `hangul_nfc_fix.exe`.
 
 Files created on macOS (or copied via some cloud drives, ZIP tools, NAS
 shares) store Korean names in Unicode **NFD** form, where each syllable is
