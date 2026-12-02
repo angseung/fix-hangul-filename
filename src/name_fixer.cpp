@@ -3,6 +3,7 @@
 #include "fix_hangul_filename/name_fixer.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -23,9 +24,9 @@ std::string ErrorText(const std::error_code& ec) {
 //                 -> <full target path>  (note)
 void PrintPlan(std::ostream& out, std::string_view tag, const RenamePlan& plan,
                std::string_view note = {}) {
-  constexpr std::string_view kArrowIndent = "              -> ";
+  constexpr std::string_view kArrowIndent = "               -> ";
   std::string padded_tag(tag);
-  padded_tag.resize(11, ' ');
+  padded_tag.resize(12, ' ');
   out << padded_tag << (plan.is_directory ? "DIR " : "FILE") << "  "
       << ToUtf8(plan.source) << '\n'
       << kArrowIndent << ToUtf8(plan.target);
@@ -33,7 +34,31 @@ void PrintPlan(std::ostream& out, std::string_view tag, const RenamePlan& plan,
   out << '\n';
 }
 
+std::string TruncatedNote(const RenamePlan& plan) {
+  const std::size_t length = Utf16Length(plan.source.filename().wstring());
+  return "name may be truncated, " + std::to_string(length) + " chars";
+}
+
 }  // namespace
+
+std::size_t Utf16Length(std::wstring_view text) {
+  if constexpr (sizeof(wchar_t) == 2) {
+    return text.size();  // Already UTF-16 (Windows).
+  } else {
+    // UTF-32: code points outside the BMP take a surrogate pair in UTF-16.
+    std::size_t length = 0;
+    for (const wchar_t c : text) {
+      length += (static_cast<std::uint32_t>(c) > 0xFFFF) ? 2 : 1;
+    }
+    return length;
+  }
+}
+
+bool LooksTruncated(std::wstring_view source_name,
+                    std::wstring_view composed_name) {
+  return Utf16Length(source_name) >= kMaxNameLength ||
+         ContainsConjoiningJamo(composed_name);
+}
 
 std::string ToUtf8(const fs::path& path) {
   const std::u8string utf8 = path.u8string();
@@ -66,11 +91,14 @@ std::vector<RenamePlan> CollectRenamePlans(const fs::path& root,
       const bool is_directory =
           !entry.is_symlink(type_ec) && entry.is_directory(type_ec);
 
+      const std::wstring composed = ComposeHangul(name);
       RenamePlan plan;
       plan.source = entry.path();
-      plan.target = entry.path().parent_path() / fs::path(ComposeHangul(name));
+      plan.target = entry.path().parent_path() / fs::path(composed);
       plan.is_directory = is_directory;
       plan.depth = it.depth() + 1;
+      plan.maybe_truncated = LooksTruncated(name, composed);
+      if (plan.maybe_truncated) ++stats->truncated;
       plans.push_back(std::move(plan));
     }
 
@@ -109,8 +137,25 @@ void ExecutePlans(const std::vector<RenamePlan>& plans,
     }
 
     if (!options.apply) {
-      PrintPlan(out, "[DRY-RUN]", plan);
+      if (plan.maybe_truncated) {
+        PrintPlan(out, "[TRUNCATED]", plan, TruncatedNote(plan));
+      } else {
+        PrintPlan(out, "[DRY-RUN]", plan);
+      }
       continue;
+    }
+
+    // A cut-off name stays broken after composition; let the user decide.
+    if (plan.maybe_truncated) {
+      PrintPlan(out, "[TRUNCATED]", plan, TruncatedNote(plan));
+      out.flush();
+      const bool accepted =
+          options.confirm_truncated && options.confirm_truncated(plan);
+      if (!accepted) {
+        PrintPlan(out, "[SKIPPED]", plan, "kept original name");
+        ++stats->skipped;
+        continue;
+      }
     }
 
     fs::rename(plan.source, plan.target, ec);

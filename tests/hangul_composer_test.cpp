@@ -74,5 +74,15 @@ TEST(IsComposableJamoTest, ClassifiesRanges) {
   EXPECT_FALSE(IsComposableJamo(L'A'));
 }
 
+TEST(ContainsConjoiningJamoTest, DetectsLeftoverJamo) {
+  EXPECT_TRUE(ContainsConjoiningJamo(L"한글\u1112"));  // Dangling L.
+  EXPECT_TRUE(ContainsConjoiningJamo(kNfdHangul));
+  EXPECT_TRUE(ContainsConjoiningJamo(L"\uA960"));  // Extended-A.
+  EXPECT_TRUE(ContainsConjoiningJamo(L"\uD7B0"));  // Extended-B.
+  EXPECT_FALSE(ContainsConjoiningJamo(kNfcHangul));
+  EXPECT_FALSE(ContainsConjoiningJamo(L"\u3131"));  // Compatibility jamo.
+  EXPECT_FALSE(ContainsConjoiningJamo(L"plain.txt"));
+}
+
 }  // namespace
 }  // namespace fix_hangul_filename

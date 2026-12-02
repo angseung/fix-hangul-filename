@@ -17,6 +17,8 @@ the composed **NFC** form.
   handled in one pass
 - Never overwrites: if the NFC name already exists, the entry is reported as
   a conflict and skipped
+- Detects names that were **cut off** (e.g. longer than 255 characters after
+  copying from macOS) and asks `y/N` before renaming each of them
 - Only Hangul is composed; other NFD text (e.g. `e` + combining accent) is
   left as is
 - Unicode-safe command line (`wmain`), UTF-8 console output, long-path aware
@@ -187,21 +189,22 @@ fix-hangul-filename.exe "D:\Shared\From Mac"
 Root : D:\Shared\From Mac
 Mode : DRY RUN (no changes)
 
-[DRY-RUN]  FILE  D:\Shared\From Mac\사진\2026년 여행\제주도\바다.jpg
-              -> D:\Shared\From Mac\사진\2026년 여행\제주도\바다.jpg
-[DRY-RUN]  DIR   D:\Shared\From Mac\사진\2026년 여행\제주도
-              -> D:\Shared\From Mac\사진\2026년 여행\제주도
-[DRY-RUN]  DIR   D:\Shared\From Mac\사진\2026년 여행
-              -> D:\Shared\From Mac\사진\2026년 여행
-[CONFLICT] FILE  D:\Shared\From Mac\중복.txt
-              -> D:\Shared\From Mac\중복.txt  (target already exists, skipped)
-[DRY-RUN]  DIR   D:\Shared\From Mac\사진
-              -> D:\Shared\From Mac\사진
-[DRY-RUN]  FILE  D:\Shared\From Mac\보고서_최종.docx
-              -> D:\Shared\From Mac\보고서_최종.docx
+[DRY-RUN]   FILE  D:\Shared\From Mac\사진\2026년 여행\제주도\바다.jpg
+               -> D:\Shared\From Mac\사진\2026년 여행\제주도\바다.jpg
+[DRY-RUN]   DIR   D:\Shared\From Mac\사진\2026년 여행\제주도
+               -> D:\Shared\From Mac\사진\2026년 여행\제주도
+[DRY-RUN]   DIR   D:\Shared\From Mac\사진\2026년 여행
+               -> D:\Shared\From Mac\사진\2026년 여행
+[CONFLICT]  FILE  D:\Shared\From Mac\중복.txt
+               -> D:\Shared\From Mac\중복.txt  (target already exists, skipped)
+[DRY-RUN]   DIR   D:\Shared\From Mac\사진
+               -> D:\Shared\From Mac\사진
+[DRY-RUN]   FILE  D:\Shared\From Mac\보고서_최종.docx
+               -> D:\Shared\From Mac\보고서_최종.docx
 
 Scanned    : 8
 Candidates : 6
+Truncated  : 0
 Conflicts  : 1
 Errors     : 0
 
@@ -222,6 +225,33 @@ fix-hangul-filename.exe --fix "D:\Shared\From Mac"
 
 Lines are printed as `[RENAMED]` instead of `[DRY-RUN]`.
 
+### Truncated names (confirmation)
+
+A name that is 255 characters in NFC on macOS can be up to 765 characters in
+NFD, but Windows allows only 255 UTF-16 characters per name. When such a file
+is copied to Windows, its name is cut off at the limit, often in the middle of
+a syllable and without its extension. Composing it cannot bring back what was
+cut off, so the result is still broken.
+
+An entry is flagged as `[TRUNCATED]` if its name
+
+- is 255 UTF-16 characters long (the Windows limit), or
+- still contains conjoining jamo after composition (a syllable was cut off).
+
+In dry-run mode these are only listed. With `--fix` the tool asks for each one:
+
+```text
+[TRUNCATED] FILE  D:\Shared\From Mac\아주 긴 회의록 제목 ... 2026년 하
+               -> D:\Shared\From Mac\아주 긴 회의록 제목 ... 2026년 하  (name may be truncated, 255 chars)
+               Rename anyway? [y/N]: n
+[SKIPPED]   FILE  D:\Shared\From Mac\아주 긴 회의록 제목 ... 2026년 하
+               -> D:\Shared\From Mac\아주 긴 회의록 제목 ... 2026년 하  (kept original name)
+```
+
+`y` / `yes` renames the entry, `n` / `no` or just Enter keeps the original
+name. If the input ends without an answer (e.g. `< NUL`), the answer is
+treated as `n`, so unattended runs never rename truncated entries.
+
 ### Output tags
 
 | Tag          | Meaning                                                   |
@@ -229,6 +259,8 @@ Lines are printed as `[RENAMED]` instead of `[DRY-RUN]`.
 | `[DRY-RUN]`  | Would be renamed (dry run)                                |
 | `[RENAMED]`  | Renamed successfully (`--fix`)                            |
 | `[CONFLICT]` | An entry with the NFC name already exists; skipped        |
+| `[TRUNCATED]`| Name may be cut off; listed (dry run) or asked `y/N` (`--fix`) |
+| `[SKIPPED]`  | Truncated entry kept as is (answered `n`)                 |
 | `[ERROR]`    | Rename or traversal failed (e.g. file in use, no access)  |
 
 ### Exit codes

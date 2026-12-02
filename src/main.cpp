@@ -3,6 +3,8 @@
 // fix-hangul-filename: renames files and folders whose names contain decomposed
 // (NFD) Hangul jamo to the composed (NFC) form. Dry run by default.
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -33,15 +35,41 @@ void PrintUsage(std::ostream& out) {
          "contain decomposed Hangul (NFD, e.g. created on macOS) and renames\n"
          "them to composed Hangul (NFC). Without --fix nothing is changed.\n"
          "\n"
+         "Names that look cut off (255 chars, e.g. too long after copying\n"
+         "from macOS) stay broken even after the fix, so --fix asks y/N\n"
+         "before renaming each of them.\n"
+         "\n"
          "Options:\n"
          "  --fix          Actually rename (default is dry run)\n"
          "  -h, --help     Show this help\n"
          "  --version      Show version\n";
 }
 
+// Asks on the console whether to rename an entry whose name may be
+// truncated. Empty input or end of input (e.g. stdin not a terminal) means no.
+bool AskRenameTruncated(const fix_hangul_filename::RenamePlan& /*plan*/) {
+  while (true) {
+    std::cout << "               Rename anyway? [y/N]: " << std::flush;
+    std::string line;
+    if (!std::getline(std::cin, line)) {
+      std::cout << '\n';
+      return false;
+    }
+    line.erase(std::remove_if(line.begin(), line.end(),
+                              [](unsigned char c) { return std::isspace(c); }),
+               line.end());
+    std::transform(line.begin(), line.end(), line.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    if (line == "y" || line == "yes") return true;
+    if (line.empty() || line == "n" || line == "no") return false;
+    std::cout << "               Please answer y or n.\n";
+  }
+}
+
 int Run(const std::vector<std::string>& args,
         const std::vector<fs::path>& raw_args) {
   fix_hangul_filename::FixOptions options;
+  options.confirm_truncated = AskRenameTruncated;
   fs::path root;
   bool has_root = false;
 
@@ -94,12 +122,19 @@ int Run(const std::vector<std::string>& args,
   fix_hangul_filename::ExecutePlans(plans, options, std::cout, &stats);
 
   std::cout << "\nScanned    : " << stats.scanned << '\n'
-            << "Candidates : " << stats.candidates << '\n';
-  if (options.apply) std::cout << "Renamed    : " << stats.renamed << '\n';
+            << "Candidates : " << stats.candidates << '\n'
+            << "Truncated  : " << stats.truncated << '\n';
+  if (options.apply) {
+    std::cout << "Renamed    : " << stats.renamed << '\n'
+              << "Skipped    : " << stats.skipped << '\n';
+  }
   std::cout << "Conflicts  : " << stats.conflicts << '\n'
             << "Errors     : " << stats.errors << '\n';
   if (!options.apply && stats.candidates > stats.conflicts) {
     std::cout << "\nDry run only. Re-run with --fix to apply.\n";
+    if (stats.truncated > 0) {
+      std::cout << "[TRUNCATED] entries will ask y/N before renaming.\n";
+    }
   }
 
   return (stats.errors > 0 || stats.conflicts > 0) ? kExitFailure : kExitOk;

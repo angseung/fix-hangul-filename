@@ -46,6 +46,16 @@ bool NeedsHangulComposition(std::wstring_view text) {
   return false;
 }
 
+bool ContainsConjoiningJamo(std::wstring_view text) {
+  for (const wchar_t c : text) {
+    if ((c >= 0x1100 && c <= 0x11FF) || (c >= 0xA960 && c <= 0xA97F) ||
+        (c >= 0xD7B0 && c <= 0xD7FF)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::wstring ComposeHangul(std::wstring_view text) {
   std::wstring result;
   result.reserve(text.size());
