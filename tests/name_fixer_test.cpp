@@ -6,8 +6,11 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include <gtest/gtest.h>
+
+#include "fix_hangul_filename/hangul_composer.h"
 
 namespace fix_hangul_filename {
 namespace {
@@ -131,6 +134,122 @@ TEST(NameFixerStandaloneTest, MissingRootReportsError) {
       fs::temp_directory_path() / "does_not_exist_xyz", log, &stats);
   EXPECT_TRUE(plans.empty());
   EXPECT_EQ(stats.errors, 1);
+}
+
+TEST(Utf16LengthTest, CountsUtf16CodeUnits) {
+  EXPECT_EQ(Utf16Length(L""), 0u);
+  EXPECT_EQ(Utf16Length(kNfd), 6u);
+  EXPECT_EQ(Utf16Length(kNfc), 2u);
+  EXPECT_EQ(Utf16Length(L"\U0001F600"), 2u);  // Surrogate pair.
+}
+
+TEST(LooksTruncatedTest, NameAtLengthLimit) {
+  // 85 NFD syllables of 3 jamo each = 255 UTF-16 code units.
+  std::wstring long_nfd;
+  for (int i = 0; i < 85; ++i) long_nfd += L"\u1112\u1161\u11AB";
+  ASSERT_EQ(Utf16Length(long_nfd), kMaxNameLength);
+  EXPECT_TRUE(LooksTruncated(long_nfd, ComposeHangul(long_nfd)));
+
+  const std::wstring shorter = long_nfd.substr(0, 252);
+  EXPECT_FALSE(LooksTruncated(shorter, ComposeHangul(shorter)));
+}
+
+TEST(LooksTruncatedTest, NameCutInsideSyllable) {
+  // "한글" followed by a lone leading consonant: the rest of the syllable
+  // (and the extension) was cut off.
+  const std::wstring cut = kNfd + L"\u1112";
+  EXPECT_TRUE(LooksTruncated(cut, ComposeHangul(cut)));
+  EXPECT_FALSE(LooksTruncated(kNfd + L".txt", ComposeHangul(kNfd + L".txt")));
+}
+
+// A tree with one normal NFD file and one whose name was cut off in the
+// middle of a syllable (no extension, dangling jamo).
+class TruncatedNameTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
+    root_ = fs::temp_directory_path() /
+            (std::string("fix_hangul_filename_trunc_") + info->name());
+    fs::remove_all(root_);
+    fs::create_directories(root_);
+
+    normal_ = root_ / fs::path(kNfd + L".txt");
+    // "한글하" + a lone leading ᄀ whose vowel was cut off.
+    truncated_ = root_ / fs::path(kNfd + L"\u1112\u1161\u1100");
+    Touch(normal_);
+    Touch(truncated_);
+  }
+
+  void TearDown() override {
+    std::error_code ec;
+    fs::remove_all(root_, ec);
+  }
+
+  FixStats Run(bool apply, ConfirmFn confirm) {
+    FixStats stats;
+    FixOptions options;
+    options.apply = apply;
+    options.confirm_truncated = std::move(confirm);
+    const auto plans = CollectRenamePlans(root_, log_, &stats);
+    ExecutePlans(plans, options, log_, &stats);
+    return stats;
+  }
+
+  fs::path root_;
+  fs::path normal_;
+  fs::path truncated_;
+  std::ostringstream log_;
+  int asked_ = 0;
+};
+
+TEST_F(TruncatedNameTest, DryRunFlagsWithoutAsking) {
+  const FixStats stats = Run(/*apply=*/false, [this](const RenamePlan&) {
+    ++asked_;
+    return true;
+  });
+
+  EXPECT_EQ(asked_, 0);
+  EXPECT_EQ(stats.candidates, 2);
+  EXPECT_EQ(stats.truncated, 1);
+  EXPECT_NE(log_.str().find("[TRUNCATED]"), std::string::npos);
+  EXPECT_TRUE(fs::exists(truncated_));
+}
+
+TEST_F(TruncatedNameTest, AnswerNoKeepsOriginalName) {
+  const FixStats stats = Run(/*apply=*/true, [this](const RenamePlan& plan) {
+    ++asked_;
+    EXPECT_EQ(plan.source, truncated_);
+    return false;
+  });
+
+  EXPECT_EQ(asked_, 1);  // Only the truncated entry is asked about.
+  EXPECT_EQ(stats.renamed, 1);
+  EXPECT_EQ(stats.skipped, 1);
+  EXPECT_EQ(stats.errors, 0);
+  EXPECT_TRUE(fs::exists(truncated_));
+  EXPECT_TRUE(fs::exists(root_ / fs::path(kNfc + L".txt")));
+  EXPECT_NE(log_.str().find("[SKIPPED]"), std::string::npos);
+}
+
+TEST_F(TruncatedNameTest, AnswerYesRenames) {
+  const FixStats stats = Run(/*apply=*/true, [this](const RenamePlan&) {
+    ++asked_;
+    return true;
+  });
+
+  EXPECT_EQ(asked_, 1);
+  EXPECT_EQ(stats.renamed, 2);
+  EXPECT_EQ(stats.skipped, 0);
+  EXPECT_FALSE(fs::exists(truncated_));
+  EXPECT_TRUE(fs::exists(root_ / fs::path(kNfc + L"\uD558\u1100")));
+}
+
+TEST_F(TruncatedNameTest, NoConfirmCallbackSkips) {
+  const FixStats stats = Run(/*apply=*/true, nullptr);
+
+  EXPECT_EQ(stats.renamed, 1);
+  EXPECT_EQ(stats.skipped, 1);
+  EXPECT_TRUE(fs::exists(truncated_));
 }
 
 }  // namespace

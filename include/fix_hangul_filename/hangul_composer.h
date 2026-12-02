@@ -20,6 +20,11 @@ bool IsComposableJamo(wchar_t c);
 // changed by ComposeHangul().
 bool NeedsHangulComposition(std::wstring_view text);
 
+// Returns true if |text| contains any Hangul conjoining jamo (U+1100-U+11FF,
+// U+A960-U+A97F, U+D7B0-U+D7FF). After ComposeHangul() such a leftover jamo
+// means an incomplete syllable, e.g. a name cut off in the middle of one.
+bool ContainsConjoiningJamo(std::wstring_view text);
+
 // Composes every decomposed Hangul sequence in |text| into precomposed
 // syllables and returns the result. Characters that are not part of a
 // composable Hangul sequence are copied unchanged, so non-Hangul NFD text
