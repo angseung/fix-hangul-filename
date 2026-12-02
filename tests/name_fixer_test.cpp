@@ -2,12 +2,12 @@
 
 #include "fix_hangul_filename/name_fixer.h"
 
-#include <gtest/gtest.h>
-
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+
+#include <gtest/gtest.h>
 
 namespace fix_hangul_filename {
 namespace {
