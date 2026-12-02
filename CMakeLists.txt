@@ -16,8 +16,8 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 # Core library
 # ---------------------------------------------------------------------------
 add_library(fix_hangul_filename_core STATIC
-  src/hangul_composer.cc
-  src/name_fixer.cc)
+  src/hangul_composer.cpp
+  src/name_fixer.cpp)
 
 target_include_directories(fix_hangul_filename_core
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -33,7 +33,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
-add_executable(fix_hangul_filename src/main.cc)
+add_executable(fix_hangul_filename src/main.cpp)
 target_link_libraries(fix_hangul_filename PRIVATE fix_hangul_filename_core)
 target_compile_definitions(fix_hangul_filename
   PRIVATE FIX_HANGUL_FILENAME_VERSION="${PROJECT_VERSION}")
@@ -66,8 +66,8 @@ if(BUILD_TESTING)
   endif()
 
   add_executable(fix_hangul_filename_test
-    tests/hangul_composer_test.cc
-    tests/name_fixer_test.cc)
+    tests/hangul_composer_test.cpp
+    tests/name_fixer_test.cpp)
   target_link_libraries(fix_hangul_filename_test
     PRIVATE fix_hangul_filename_core GTest::gtest_main)
 

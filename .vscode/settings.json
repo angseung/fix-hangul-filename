@@ -9,7 +9,7 @@
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
   "files.associations": {
-    "*.cc": "cpp",
+    "*.cpp": "cpp",
     "*.h": "cpp"
   }
 }

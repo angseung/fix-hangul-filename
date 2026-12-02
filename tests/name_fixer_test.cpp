@@ -50,7 +50,7 @@ class NameFixerTest : public ::testing::Test {
     FixOptions options;
     options.apply = apply;
     const auto plans = CollectRenamePlans(root_, log_, &stats);
-    ExecutePlans(plans, root_, options, log_, &stats);
+    ExecutePlans(plans, options, log_, &stats);
     return stats;
   }
 
@@ -80,6 +80,18 @@ TEST_F(NameFixerTest, DryRunChangesNothing) {
   EXPECT_EQ(stats.errors, 0);
   EXPECT_TRUE(fs::exists(nfd_dir_));
   EXPECT_NE(log_.str().find("[DRY-RUN]"), std::string::npos);
+}
+
+TEST_F(NameFixerTest, DryRunPrintsFullSourceAndTargetPaths) {
+  Run(/*apply=*/false);
+
+  const fs::path nested_file =
+      nfd_dir_ / L"sub" / fs::path(kNfd) / fs::path(kNfd + L".txt");
+  const fs::path nested_target =
+      nfd_dir_ / L"sub" / fs::path(kNfd) / fs::path(kNfc + L".txt");
+  const std::string out = log_.str();
+  EXPECT_NE(out.find(ToUtf8(nested_file)), std::string::npos);
+  EXPECT_NE(out.find("-> " + ToUtf8(nested_target)), std::string::npos);
 }
 
 TEST_F(NameFixerTest, FixRenamesFilesAndDirectoriesAtAnyDepth) {
