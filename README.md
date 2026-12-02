@@ -20,7 +20,9 @@ the composed **NFC** form.
 - Only Hangul is composed; other NFD text (e.g. `e` + combining accent) is
   left as is
 - Unicode-safe command line (`wmain`), UTF-8 console output, long-path aware
-- Single static `.exe`, no VC++ redistributable needed
+- Single `.exe` (uses the standard MSVC runtime, which is present on most
+  Windows systems; otherwise install the
+  [VC++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist))
 
 ---
 
@@ -96,7 +98,7 @@ cmake --build --preset msvc-release
 ctest --preset msvc-release
 ```
 
-The executable is written to `build\msvc-release\fix-hangul-filename.exe`.
+The executable is written to `build\msvc-release\bin\fix-hangul-filename.exe`.
 
 ### Available presets
 
