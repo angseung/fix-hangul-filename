@@ -1,0 +1,281 @@
+# hangul_nfc_fix
+
+A small Windows command-line tool that fixes **decomposed Hangul file names**.
+
+Files created on macOS (or copied via some cloud drives, ZIP tools, NAS
+shares) store Korean names in Unicode **NFD** form, where each syllable is
+split into separate jamo (`한` → `ᄒ` + `ᅡ` + `ᆫ`). On Windows these names
+look broken (`ㅎㅏㄴㄱㅡㄹ`), sort incorrectly, and break search.
+`hangul_nfc_fix` walks a directory tree and renames such files and folders to
+the composed **NFC** form.
+
+- Recursively processes **all files and folders at any depth** under the
+  given directory
+- **Dry run by default** – nothing is changed unless `--fix` is given
+- Renames the deepest entries first, so folders and their contents are both
+  handled in one pass
+- Never overwrites: if the NFC name already exists, the entry is reported as
+  a conflict and skipped
+- Only Hangul is composed; other NFD text (e.g. `e` + combining accent) is
+  left as is
+- Unicode-safe command line (`wmain`), UTF-8 console output, long-path aware
+- Single static `.exe`, no VC++ redistributable needed
+
+---
+
+## 1. Install the MSVC toolchain (without the Visual Studio IDE)
+
+You only need the **Build Tools for Visual Studio**, which ship the MSVC
+compiler, Windows SDK, CMake and Ninja without the full IDE.
+
+### Option A – winget (recommended)
+
+Open **PowerShell as Administrator** and run one of the following.
+
+Build Tools 2026 (latest):
+
+```powershell
+winget install -e --id Microsoft.VisualStudio.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.CMake.Project --includeRecommended"
+```
+
+Build Tools 2022:
+
+```powershell
+winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.VC.CMake.Project --includeRecommended"
+```
+
+| Component ID                                         | What it installs                          |
+|------------------------------------------------------|-------------------------------------------|
+| `Microsoft.VisualStudio.Workload.VCTools`            | "Desktop development with C++" workload   |
+| `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`  | MSVC x64/x86 compiler and linker          |
+| `Microsoft.VisualStudio.Component.VC.CMake.Project`  | CMake + Ninja bundled with the toolchain  |
+| `--includeRecommended`                               | Windows SDK and other recommended parts   |
+
+### Option B – installer GUI
+
+1. Go to <https://visualstudio.microsoft.com/downloads/> and, under
+   **Tools for Visual Studio**, download **Build Tools for Visual Studio**.
+2. Run `vs_BuildTools.exe`.
+3. Select the **Desktop development with C++** workload. Make sure
+   *MSVC ... x64/x86 build tools*, *Windows 11 SDK* and
+   *C++ CMake tools for Windows* are checked on the right.
+4. Click **Install**.
+
+### Verify
+
+Open **"x64 Native Tools Command Prompt for VS"** (or
+**"Developer PowerShell for VS"**) from the Start menu and run:
+
+```bat
+cl
+cmake --version
+ninja --version
+```
+
+All three must be found. These tools are only on `PATH` inside a developer
+prompt. To get the same environment in a normal terminal, run `vcvars64.bat`:
+
+```bat
+:: Build Tools 2026
+"C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+:: Build Tools 2022
+"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+```
+
+---
+
+## 2. Build
+
+All commands below are run **from a developer prompt** in the repository root.
+The project uses `CMakePresets.json` (Ninja + `cl.exe`).
+
+```bat
+cmake --preset msvc-release
+cmake --build --preset msvc-release
+ctest --preset msvc-release
+```
+
+The executable is written to `build\msvc-release\hangul_nfc_fix.exe`.
+
+### Available presets
+
+| Configure / build preset | Description                                        |
+|--------------------------|----------------------------------------------------|
+| `msvc-debug`             | MSVC x64 Debug, with tests                         |
+| `msvc-release`           | MSVC x64 Release, with tests                       |
+| `msvc-release-notest`    | MSVC x64 Release, no tests (no download needed)    |
+| `posix-debug`            | GCC/Clang Debug on Linux/macOS (development)       |
+| `posix-release`          | GCC/Clang Release on Linux/macOS (development)     |
+
+Test presets exist for `msvc-debug`, `msvc-release`, `posix-debug` and
+`posix-release`.
+
+### Tests (GoogleTest + CTest)
+
+Unit tests use **GoogleTest** and are registered with CTest through
+`gtest_discover_tests`, so each test case shows up as its own CTest test.
+
+GoogleTest is found in this order:
+
+1. An installed package (`find_package(GTest CONFIG)`), e.g. from vcpkg.
+2. Otherwise it is downloaded from GitHub with `FetchContent` (v1.17.0).
+
+On a machine without internet access, either build without tests:
+
+```bat
+cmake --preset msvc-release-notest
+cmake --build --preset msvc-release-notest
+```
+
+or point CMake to a local copy of the GoogleTest sources:
+
+```bat
+cmake --preset msvc-release -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=C:/src/googletest
+```
+
+### Install (optional)
+
+```bat
+cmake --install build\msvc-release
+```
+
+Installs to `install\msvc-release\bin\hangul_nfc_fix.exe`.
+
+---
+
+## 3. VS Code
+
+The repository includes a `.vscode` folder:
+
+| File                    | Purpose                                                      |
+|-------------------------|--------------------------------------------------------------|
+| `extensions.json`       | Recommends *C/C++* and *CMake Tools*                         |
+| `settings.json`         | Makes CMake Tools use `CMakePresets.json`, enables the test explorer |
+| `c_cpp_properties.json` | IntelliSense: C++20, include path `include/` (+ GoogleTest headers) |
+| `tasks.json`            | Configure / Build (`Ctrl+Shift+B`) / Test tasks using the active preset |
+| `launch.json`           | Debug the tool in dry-run mode (asks for a directory)        |
+
+1. Install the recommended extensions.
+2. Open the folder. CMake Tools sets up the MSVC environment automatically for
+   the `msvc-*` presets, so VS Code does not need to be started from a
+   developer prompt.
+3. Pick a configure preset (`CMake: Select Configure Preset`), then build.
+
+---
+
+## 4. Usage
+
+```text
+hangul_nfc_fix [options] <directory>
+
+Options:
+  --fix          Actually rename (default is dry run)
+  -h, --help     Show this help
+  --version      Show version
+```
+
+### Dry run (default)
+
+```bat
+hangul_nfc_fix.exe "D:\Shared\From Mac"
+```
+
+```text
+Root : D:\Shared\From Mac
+Mode : DRY RUN (no changes)
+
+[DRY-RUN]  FILE  사진\2026년 여행\제주도\바다.jpg  ->  바다.jpg
+[DRY-RUN]  DIR   사진\2026년 여행\제주도  ->  제주도
+[DRY-RUN]  DIR   사진\2026년 여행  ->  2026년 여행
+[CONFLICT] FILE  중복.txt  ->  중복.txt  (target already exists, skipped)
+[DRY-RUN]  DIR   사진  ->  사진
+[DRY-RUN]  FILE  보고서_최종.docx  ->  보고서_최종.docx
+
+Scanned    : 8
+Candidates : 6
+Conflicts  : 1
+Errors     : 0
+
+Dry run only. Re-run with --fix to apply.
+```
+
+(The left column is shown in its original NFD form. Depending on the console
+font it may already look composed.)
+
+### Apply the changes
+
+```bat
+hangul_nfc_fix.exe --fix "D:\Shared\From Mac"
+```
+
+Lines are printed as `[RENAMED]` instead of `[DRY-RUN]`.
+
+### Output tags
+
+| Tag          | Meaning                                                   |
+|--------------|-----------------------------------------------------------|
+| `[DRY-RUN]`  | Would be renamed (dry run)                                |
+| `[RENAMED]`  | Renamed successfully (`--fix`)                            |
+| `[CONFLICT]` | An entry with the NFC name already exists; skipped        |
+| `[ERROR]`    | Rename or traversal failed (e.g. file in use, no access)  |
+
+### Exit codes
+
+| Code | Meaning                                          |
+|------|--------------------------------------------------|
+| `0`  | Success, no conflicts or errors                  |
+| `1`  | Finished, but at least one conflict or error     |
+| `2`  | Invalid arguments or directory not found         |
+
+### Notes
+
+- The **root directory itself is not renamed**, only its contents.
+- Directory symlinks/junctions are **not followed**; the link itself is
+  renamed if its own name is decomposed.
+- Folders you cannot read are skipped silently.
+- Files that are open in another program cannot be renamed on Windows and
+  are reported as `[ERROR]`. Close them and run again; already-fixed entries
+  are simply not found the second time.
+- For paths longer than 260 characters, enable long paths once
+  (as Administrator):
+  ```powershell
+  New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+  ```
+- Always review the dry-run output first, and keep a backup of important data.
+
+---
+
+## 5. Project layout
+
+```text
+.
+├── CMakeLists.txt
+├── CMakePresets.json
+├── .clang-format                 # Google style
+├── .vscode/
+├── include/hangul_nfc_fix/
+│   ├── hangul_composer.h         # NFD -> NFC Hangul composition
+│   └── name_fixer.h              # Directory scan and rename
+├── src/
+│   ├── hangul_composer.cc
+│   ├── name_fixer.cc
+│   ├── main.cc                   # CLI entry point (wmain on Windows)
+│   └── app.manifest              # longPathAware
+└── tests/                        # GoogleTest
+    ├── hangul_composer_test.cc
+    └── name_fixer_test.cc
+```
+
+### How the composition works
+
+The tool uses the algorithm from the Unicode Standard §3.12
+(*Conjoining Jamo Behavior*):
+
+```text
+LV  = 0xAC00 + (L - 0x1100) * 588 + (V - 0x1161) * 28
+LVT = LV + (T - 0x11A7)
+```
+
+Only modern conjoining jamo (`U+1100–U+1112`, `U+1161–U+1175`,
+`U+11A8–U+11C2`) are composed. Lone jamo and compatibility jamo
+(`U+3131…`) are left untouched.
