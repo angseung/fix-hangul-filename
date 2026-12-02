@@ -3,15 +3,15 @@
 // Scans a directory tree for files and folders whose names contain
 // decomposed Hangul and renames them to the composed (NFC) form.
 
-#ifndef HANGUL_NFC_FIX_INCLUDE_HANGUL_NFC_FIX_NAME_FIXER_H_
-#define HANGUL_NFC_FIX_INCLUDE_HANGUL_NFC_FIX_NAME_FIXER_H_
+#ifndef FIX_HANGUL_FILENAME_INCLUDE_FIX_HANGUL_FILENAME_NAME_FIXER_H_
+#define FIX_HANGUL_FILENAME_INCLUDE_FIX_HANGUL_FILENAME_NAME_FIXER_H_
 
 #include <filesystem>
 #include <ostream>
 #include <string>
 #include <vector>
 
-namespace hangul_nfc_fix {
+namespace fix_hangul_filename {
 
 struct RenamePlan {
   std::filesystem::path source;  // Current full path.
@@ -47,6 +47,6 @@ void ExecutePlans(const std::vector<RenamePlan>& plans,
 // Returns |path| as UTF-8 text suitable for console output.
 std::string ToUtf8(const std::filesystem::path& path);
 
-}  // namespace hangul_nfc_fix
+}  // namespace fix_hangul_filename
 
-#endif  // HANGUL_NFC_FIX_INCLUDE_HANGUL_NFC_FIX_NAME_FIXER_H_
+#endif  // FIX_HANGUL_FILENAME_INCLUDE_FIX_HANGUL_FILENAME_NAME_FIXER_H_

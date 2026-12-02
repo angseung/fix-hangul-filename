@@ -1,12 +1,12 @@
 // Copyright 2026 Playidea Lab
 
-#include "hangul_nfc_fix/hangul_composer.h"
+#include "fix_hangul_filename/hangul_composer.h"
 
 #include <gtest/gtest.h>
 
 #include <string>
 
-namespace hangul_nfc_fix {
+namespace fix_hangul_filename {
 namespace {
 
 // NFD "한글" = U+1112 U+1161 U+11AB  U+1100 U+1173 U+11AF.
@@ -75,4 +75,4 @@ TEST(IsComposableJamoTest, ClassifiesRanges) {
 }
 
 }  // namespace
-}  // namespace hangul_nfc_fix
+}  // namespace fix_hangul_filename

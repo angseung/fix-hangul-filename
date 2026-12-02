@@ -1,6 +1,6 @@
 // Copyright 2026 Playidea Lab
 
-#include "hangul_nfc_fix/name_fixer.h"
+#include "fix_hangul_filename/name_fixer.h"
 
 #include <gtest/gtest.h>
 
@@ -9,7 +9,7 @@
 #include <sstream>
 #include <string>
 
-namespace hangul_nfc_fix {
+namespace fix_hangul_filename {
 namespace {
 
 namespace fs = std::filesystem;
@@ -28,7 +28,7 @@ class NameFixerTest : public ::testing::Test {
   void SetUp() override {
     const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
     root_ = fs::temp_directory_path() /
-            (std::string("hangul_nfc_fix_") + info->name());
+            (std::string("fix_hangul_filename_") + info->name());
     fs::remove_all(root_);
 
     nfd_dir_ = root_ / fs::path(kNfd + L"_dir");
@@ -122,4 +122,4 @@ TEST(NameFixerStandaloneTest, MissingRootReportsError) {
 }
 
 }  // namespace
-}  // namespace hangul_nfc_fix
+}  // namespace fix_hangul_filename

@@ -1,13 +1,13 @@
 # fix-hangul-filename
 
 A small Windows command-line tool that fixes **decomposed Hangul file names**.
-The executable is `hangul_nfc_fix.exe`.
+The executable is `fix-hangul-filename.exe`.
 
 Files created on macOS (or copied via some cloud drives, ZIP tools, NAS
 shares) store Korean names in Unicode **NFD** form, where each syllable is
 split into separate jamo (`한` → `ᄒ` + `ᅡ` + `ᆫ`). On Windows these names
 look broken (`ㅎㅏㄴㄱㅡㄹ`), sort incorrectly, and break search.
-`hangul_nfc_fix` walks a directory tree and renames such files and folders to
+`fix-hangul-filename` walks a directory tree and renames such files and folders to
 the composed **NFC** form.
 
 - Recursively processes **all files and folders at any depth** under the
@@ -96,7 +96,7 @@ cmake --build --preset msvc-release
 ctest --preset msvc-release
 ```
 
-The executable is written to `build\msvc-release\hangul_nfc_fix.exe`.
+The executable is written to `build\msvc-release\fix-hangul-filename.exe`.
 
 ### Available presets
 
@@ -140,7 +140,7 @@ cmake --preset msvc-release -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=C:/src/googlete
 cmake --install build\msvc-release
 ```
 
-Installs to `install\msvc-release\bin\hangul_nfc_fix.exe`.
+Installs to `install\msvc-release\bin\fix-hangul-filename.exe`.
 
 ---
 
@@ -167,7 +167,7 @@ The repository includes a `.vscode` folder:
 ## 4. Usage
 
 ```text
-hangul_nfc_fix [options] <directory>
+fix-hangul-filename [options] <directory>
 
 Options:
   --fix          Actually rename (default is dry run)
@@ -178,7 +178,7 @@ Options:
 ### Dry run (default)
 
 ```bat
-hangul_nfc_fix.exe "D:\Shared\From Mac"
+fix-hangul-filename.exe "D:\Shared\From Mac"
 ```
 
 ```text
@@ -206,7 +206,7 @@ font it may already look composed.)
 ### Apply the changes
 
 ```bat
-hangul_nfc_fix.exe --fix "D:\Shared\From Mac"
+fix-hangul-filename.exe --fix "D:\Shared\From Mac"
 ```
 
 Lines are printed as `[RENAMED]` instead of `[DRY-RUN]`.
@@ -254,7 +254,7 @@ Lines are printed as `[RENAMED]` instead of `[DRY-RUN]`.
 ├── CMakePresets.json
 ├── .clang-format                 # Google style
 ├── .vscode/
-├── include/hangul_nfc_fix/
+├── include/fix_hangul_filename/
 │   ├── hangul_composer.h         # NFD -> NFC Hangul composition
 │   └── name_fixer.h              # Directory scan and rename
 ├── src/

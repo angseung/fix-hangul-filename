@@ -1,14 +1,14 @@
 // Copyright 2026 Playidea Lab
 
-#include "hangul_nfc_fix/name_fixer.h"
+#include "fix_hangul_filename/name_fixer.h"
 
 #include <algorithm>
 #include <string>
 #include <system_error>
 
-#include "hangul_nfc_fix/hangul_composer.h"
+#include "fix_hangul_filename/hangul_composer.h"
 
-namespace hangul_nfc_fix {
+namespace fix_hangul_filename {
 namespace fs = std::filesystem;
 
 namespace {
@@ -120,4 +120,4 @@ void ExecutePlans(const std::vector<RenamePlan>& plans, const fs::path& root,
   }
 }
 
-}  // namespace hangul_nfc_fix
+}  // namespace fix_hangul_filename

@@ -4,13 +4,13 @@
 // Hangul syllables (NFC), following the algorithm in Unicode Standard
 // Section 3.12 "Conjoining Jamo Behavior".
 
-#ifndef HANGUL_NFC_FIX_INCLUDE_HANGUL_NFC_FIX_HANGUL_COMPOSER_H_
-#define HANGUL_NFC_FIX_INCLUDE_HANGUL_NFC_FIX_HANGUL_COMPOSER_H_
+#ifndef FIX_HANGUL_FILENAME_INCLUDE_FIX_HANGUL_FILENAME_HANGUL_COMPOSER_H_
+#define FIX_HANGUL_FILENAME_INCLUDE_FIX_HANGUL_FILENAME_HANGUL_COMPOSER_H_
 
 #include <string>
 #include <string_view>
 
-namespace hangul_nfc_fix {
+namespace fix_hangul_filename {
 
 // Returns true if |c| is a modern Hangul conjoining jamo that can take part
 // in syllable composition (leading consonant, vowel or trailing consonant).
@@ -29,6 +29,6 @@ bool NeedsHangulComposition(std::wstring_view text);
 // UTF-16 (Windows) and UTF-32 (POSIX) wchar_t strings.
 std::wstring ComposeHangul(std::wstring_view text);
 
-}  // namespace hangul_nfc_fix
+}  // namespace fix_hangul_filename
 
-#endif  // HANGUL_NFC_FIX_INCLUDE_HANGUL_NFC_FIX_HANGUL_COMPOSER_H_
+#endif  // FIX_HANGUL_FILENAME_INCLUDE_FIX_HANGUL_FILENAME_HANGUL_COMPOSER_H_

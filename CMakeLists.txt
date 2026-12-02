@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(hangul_nfc_fix
+project(fix_hangul_filename
   VERSION 1.0.0
   DESCRIPTION "Fix decomposed (NFD) Hangul file names to NFC"
   LANGUAGES CXX)
@@ -15,34 +15,37 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 # ---------------------------------------------------------------------------
 # Core library
 # ---------------------------------------------------------------------------
-add_library(hangul_nfc_fix_core STATIC
+add_library(fix_hangul_filename_core STATIC
   src/hangul_composer.cc
   src/name_fixer.cc)
 
-target_include_directories(hangul_nfc_fix_core
+target_include_directories(fix_hangul_filename_core
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 if(MSVC)
-  target_compile_options(hangul_nfc_fix_core PUBLIC /utf-8 /W4 /permissive-)
-  target_compile_definitions(hangul_nfc_fix_core
+  target_compile_options(fix_hangul_filename_core PUBLIC /utf-8 /W4 /permissive-)
+  target_compile_definitions(fix_hangul_filename_core
     PUBLIC UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
-  target_compile_options(hangul_nfc_fix_core PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(fix_hangul_filename_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
-add_executable(hangul_nfc_fix src/main.cc)
-target_link_libraries(hangul_nfc_fix PRIVATE hangul_nfc_fix_core)
-target_compile_definitions(hangul_nfc_fix
-  PRIVATE HANGUL_NFC_FIX_VERSION="${PROJECT_VERSION}")
+add_executable(fix_hangul_filename src/main.cc)
+target_link_libraries(fix_hangul_filename PRIVATE fix_hangul_filename_core)
+target_compile_definitions(fix_hangul_filename
+  PRIVATE FIX_HANGUL_FILENAME_VERSION="${PROJECT_VERSION}")
+# Match the repository name: fix-hangul-filename(.exe)
+set_target_properties(fix_hangul_filename
+  PROPERTIES OUTPUT_NAME fix-hangul-filename)
 
 if(WIN32)
-  target_sources(hangul_nfc_fix PRIVATE src/app.manifest)
+  target_sources(fix_hangul_filename PRIVATE src/app.manifest)
 endif()
 
-install(TARGETS hangul_nfc_fix RUNTIME DESTINATION bin)
+install(TARGETS fix_hangul_filename RUNTIME DESTINATION bin)
 
 # ---------------------------------------------------------------------------
 # Tests (GoogleTest + CTest)
@@ -62,12 +65,12 @@ if(BUILD_TESTING)
     FetchContent_MakeAvailable(googletest)
   endif()
 
-  add_executable(hangul_nfc_fix_test
+  add_executable(fix_hangul_filename_test
     tests/hangul_composer_test.cc
     tests/name_fixer_test.cc)
-  target_link_libraries(hangul_nfc_fix_test
-    PRIVATE hangul_nfc_fix_core GTest::gtest_main)
+  target_link_libraries(fix_hangul_filename_test
+    PRIVATE fix_hangul_filename_core GTest::gtest_main)
 
   include(GoogleTest)
-  gtest_discover_tests(hangul_nfc_fix_test DISCOVERY_MODE PRE_TEST)
+  gtest_discover_tests(fix_hangul_filename_test DISCOVERY_MODE PRE_TEST)
 endif()
