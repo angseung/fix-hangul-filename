@@ -91,7 +91,7 @@ int Run(const std::vector<std::string>& args,
   fix_hangul_filename::FixStats stats;
   const std::vector<fix_hangul_filename::RenamePlan> plans =
       fix_hangul_filename::CollectRenamePlans(root, std::cerr, &stats);
-  fix_hangul_filename::ExecutePlans(plans, root, options, std::cout, &stats);
+  fix_hangul_filename::ExecutePlans(plans, options, std::cout, &stats);
 
   std::cout << "\nScanned    : " << stats.scanned << '\n'
             << "Candidates : " << stats.candidates << '\n';

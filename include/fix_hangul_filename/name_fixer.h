@@ -39,10 +39,11 @@ struct FixStats {
 std::vector<RenamePlan> CollectRenamePlans(const std::filesystem::path& root,
                                            std::ostream& log, FixStats* stats);
 
-// Executes (or, in dry-run mode, only reports) the given plans.
+// Executes (or, in dry-run mode, only reports) the given plans. Each entry
+// is printed with its full source path and full target path.
 void ExecutePlans(const std::vector<RenamePlan>& plans,
-                  const std::filesystem::path& root, const FixOptions& options,
-                  std::ostream& out, FixStats* stats);
+                  const FixOptions& options, std::ostream& out,
+                  FixStats* stats);
 
 // Returns |path| as UTF-8 text suitable for console output.
 std::string ToUtf8(const std::filesystem::path& path);

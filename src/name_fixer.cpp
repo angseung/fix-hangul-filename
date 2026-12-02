@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #include "fix_hangul_filename/hangul_composer.h"
@@ -13,14 +14,23 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// Path relative to |root| for compact log output.
-std::string Display(const fs::path& path, const fs::path& root) {
-  const fs::path relative = path.lexically_relative(root);
-  return ToUtf8(relative.empty() ? path : relative);
-}
-
 std::string ErrorText(const std::error_code& ec) {
   return ec.message() + " (code " + std::to_string(ec.value()) + ")";
+}
+
+// Prints one plan as two lines with full source and target paths:
+//   [TAG]      KIND  <full source path>
+//                 -> <full target path>  (note)
+void PrintPlan(std::ostream& out, std::string_view tag, const RenamePlan& plan,
+               std::string_view note = {}) {
+  constexpr std::string_view kArrowIndent = "              -> ";
+  std::string padded_tag(tag);
+  padded_tag.resize(11, ' ');
+  out << padded_tag << (plan.is_directory ? "DIR " : "FILE") << "  "
+      << ToUtf8(plan.source) << '\n'
+      << kArrowIndent << ToUtf8(plan.target);
+  if (!note.empty()) out << "  (" << note << ')';
+  out << '\n';
 }
 
 }  // namespace
@@ -66,8 +76,8 @@ std::vector<RenamePlan> CollectRenamePlans(const fs::path& root,
 
     it.increment(ec);
     if (ec) {
-      log << "[ERROR] Traversal failed near " << Display(entry.path(), root)
-          << ": " << ErrorText(ec) << '\n';
+      log << "[ERROR] Traversal failed near " << ToUtf8(entry.path()) << ": "
+          << ErrorText(ec) << '\n';
       ++stats->errors;
       ec.clear();
       // The iterator is unusable after an error; stop instead of looping.
@@ -85,37 +95,31 @@ std::vector<RenamePlan> CollectRenamePlans(const fs::path& root,
   return plans;
 }
 
-void ExecutePlans(const std::vector<RenamePlan>& plans, const fs::path& root,
+void ExecutePlans(const std::vector<RenamePlan>& plans,
                   const FixOptions& options, std::ostream& out,
                   FixStats* stats) {
   for (const RenamePlan& plan : plans) {
-    const std::string kind = plan.is_directory ? "DIR " : "FILE";
-    const std::string from = Display(plan.source, root);
-    const std::string to = ToUtf8(plan.target.filename());
-
     // A different entry already has the composed name: never overwrite it.
     std::error_code ec;
     if (fs::exists(fs::symlink_status(plan.target, ec)) &&
         !fs::equivalent(plan.source, plan.target, ec)) {
-      out << "[CONFLICT] " << kind << "  " << from << "  ->  " << to
-          << "  (target already exists, skipped)\n";
+      PrintPlan(out, "[CONFLICT]", plan, "target already exists, skipped");
       ++stats->conflicts;
       continue;
     }
 
     if (!options.apply) {
-      out << "[DRY-RUN]  " << kind << "  " << from << "  ->  " << to << '\n';
+      PrintPlan(out, "[DRY-RUN]", plan);
       continue;
     }
 
     fs::rename(plan.source, plan.target, ec);
     if (ec) {
-      out << "[ERROR]    " << kind << "  " << from << "  ->  " << to << "  ("
-          << ErrorText(ec) << ")\n";
+      PrintPlan(out, "[ERROR]", plan, ErrorText(ec));
       ++stats->errors;
       continue;
     }
-    out << "[RENAMED]  " << kind << "  " << from << "  ->  " << to << '\n';
+    PrintPlan(out, "[RENAMED]", plan);
     ++stats->renamed;
   }
 }

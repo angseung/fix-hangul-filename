@@ -185,12 +185,18 @@ fix-hangul-filename.exe "D:\Shared\From Mac"
 Root : D:\Shared\From Mac
 Mode : DRY RUN (no changes)
 
-[DRY-RUN]  FILE  사진\2026년 여행\제주도\바다.jpg  ->  바다.jpg
-[DRY-RUN]  DIR   사진\2026년 여행\제주도  ->  제주도
-[DRY-RUN]  DIR   사진\2026년 여행  ->  2026년 여행
-[CONFLICT] FILE  중복.txt  ->  중복.txt  (target already exists, skipped)
-[DRY-RUN]  DIR   사진  ->  사진
-[DRY-RUN]  FILE  보고서_최종.docx  ->  보고서_최종.docx
+[DRY-RUN]  FILE  D:\Shared\From Mac\사진\2026년 여행\제주도\바다.jpg
+              -> D:\Shared\From Mac\사진\2026년 여행\제주도\바다.jpg
+[DRY-RUN]  DIR   D:\Shared\From Mac\사진\2026년 여행\제주도
+              -> D:\Shared\From Mac\사진\2026년 여행\제주도
+[DRY-RUN]  DIR   D:\Shared\From Mac\사진\2026년 여행
+              -> D:\Shared\From Mac\사진\2026년 여행
+[CONFLICT] FILE  D:\Shared\From Mac\중복.txt
+              -> D:\Shared\From Mac\중복.txt  (target already exists, skipped)
+[DRY-RUN]  DIR   D:\Shared\From Mac\사진
+              -> D:\Shared\From Mac\사진
+[DRY-RUN]  FILE  D:\Shared\From Mac\보고서_최종.docx
+              -> D:\Shared\From Mac\보고서_최종.docx
 
 Scanned    : 8
 Candidates : 6
@@ -200,8 +206,11 @@ Errors     : 0
 Dry run only. Re-run with --fix to apply.
 ```
 
-(The left column is shown in its original NFD form. Depending on the console
-font it may already look composed.)
+Each entry is printed with its **full current path** and, on the `->` line,
+the **full path right after that entry is renamed**. Entries are listed
+deepest first, in the order they are renamed, so parent folders appear on
+later lines. The current path is shown in its original NFD
+form; depending on the console font it may already look composed.
 
 ### Apply the changes
 
@@ -258,13 +267,13 @@ Lines are printed as `[RENAMED]` instead of `[DRY-RUN]`.
 │   ├── hangul_composer.h         # NFD -> NFC Hangul composition
 │   └── name_fixer.h              # Directory scan and rename
 ├── src/
-│   ├── hangul_composer.cc
-│   ├── name_fixer.cc
-│   ├── main.cc                   # CLI entry point (wmain on Windows)
+│   ├── hangul_composer.cpp
+│   ├── name_fixer.cpp
+│   ├── main.cpp                  # CLI entry point (wmain on Windows)
 │   └── app.manifest              # longPathAware
 └── tests/                        # GoogleTest
-    ├── hangul_composer_test.cc
-    └── name_fixer_test.cc
+    ├── hangul_composer_test.cpp
+    └── name_fixer_test.cpp
 ```
 
 ### How the composition works
