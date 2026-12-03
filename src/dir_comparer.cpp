@@ -473,7 +473,10 @@ std::string_view StatusName(CompareStatus status) {
 std::string FormatLocalTime(fs::file_time_type time) {
   using std::chrono::duration_cast;
   using std::chrono::seconds;
-  const auto system_time = std::chrono::file_clock::to_sys(time);
+  // clock_cast works with every C++20 standard library; file_clock::to_sys
+  // is optional (MSVC's file clock only provides to_utc/from_utc).
+  const auto system_time =
+      std::chrono::clock_cast<std::chrono::system_clock>(time);
   const std::time_t t = std::chrono::system_clock::to_time_t(
       std::chrono::time_point_cast<std::chrono::system_clock::duration>(
           system_time));
