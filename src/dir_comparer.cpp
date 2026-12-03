@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <system_error>
 #include <utility>
@@ -53,9 +54,14 @@ EntryKind KindOf(const fs::directory_entry& entry, std::error_code& ec) {
 
 class TreeScanner {
  public:
+  // |on_entry| (optional) is called once per entry found.
   TreeScanner(std::ostream& log, ScanMap* entries,
-              std::vector<ScanProblem>* problems)
-      : log_(log), entries_(entries), problems_(problems) {}
+              std::vector<ScanProblem>* problems,
+              std::function<void()> on_entry)
+      : log_(log),
+        entries_(entries),
+        problems_(problems),
+        on_entry_(std::move(on_entry)) {}
 
   // Lists |dir| (whose relative path is |raw_relative|) and descends into
   // its subdirectories. Returns an error text if |dir| itself could not be
@@ -67,6 +73,7 @@ class TreeScanner {
 
     const fs::directory_iterator end;
     while (it != end) {
+      if (on_entry_) on_entry_();
       Add(*it, raw_relative / it->path().filename());
       it.increment(ec);
       if (ec) {
@@ -122,6 +129,7 @@ class TreeScanner {
   std::ostream& log_;
   ScanMap* entries_;
   std::vector<ScanProblem>* problems_;
+  std::function<void()> on_entry_;
 };
 
 // Returns true if |path| is |prefix| or lies below it.
@@ -188,8 +196,9 @@ fs::path NormalizeRelativePath(const fs::path& relative) {
   return result;
 }
 
-FileCompareResult CompareFileContents(const fs::path& a, const fs::path& b,
-                                      std::size_t buffer_size) {
+FileCompareResult CompareFileContents(
+    const fs::path& a, const fs::path& b, std::size_t buffer_size,
+    const std::function<void(std::uintmax_t)>& on_read) {
   FileCompareResult result;
   std::ifstream file_a(a, std::ios::binary);
   if (!file_a) {
@@ -216,6 +225,7 @@ FileCompareResult CompareFileContents(const fs::path& a, const fs::path& b,
     const auto read_a = static_cast<std::size_t>(file_a.gcount());
     const auto read_b = static_cast<std::size_t>(file_b.gcount());
     const std::size_t common = std::min(read_a, read_b);
+    if (on_read && common > 0) on_read(common);
 
     const auto mismatch = std::mismatch(
         buffer_a.begin(), buffer_a.begin() + common, buffer_b.begin());
@@ -248,9 +258,21 @@ std::vector<CompareEntry> CompareDirectories(const fs::path& a,
   std::vector<ScanProblem> problems_a;
   std::vector<ScanProblem> problems_b;
 
+  CompareProgress progress;
+  const auto report_progress = [&options, &progress]() {
+    if (options.progress) options.progress(progress);
+  };
+
   const auto scan_root = [&](const fs::path& root, ScanMap* entries,
                              std::vector<ScanProblem>* problems, bool in_a) {
-    TreeScanner scanner(log, entries, problems);
+    progress.phase =
+        in_a ? ProgressPhase::kScanningA : ProgressPhase::kScanningB;
+    progress.entries_scanned = 0;
+    report_progress();
+    TreeScanner scanner(log, entries, problems, [&]() {
+      ++progress.entries_scanned;
+      report_progress();
+    });
     const std::string error = scanner.Walk(root, fs::path());
     if (error.empty()) return;
     log << "[ERROR] Cannot list " << ToUtf8(root) << ": " << error << '\n';
@@ -266,6 +288,10 @@ std::vector<CompareEntry> CompareDirectories(const fs::path& a,
   };
   scan_root(a, &entries_a, &problems_a, /*in_a=*/true);
   scan_root(b, &entries_b, &problems_b, /*in_a=*/false);
+
+  // File pairs are compared after the merge, so that the totals for the
+  // progress report are known up front.
+  std::vector<std::size_t> pending;
 
   // Directories reported as a whole (one-sided, mismatched or unreadable).
   // Their contents are not listed again.
@@ -339,28 +365,11 @@ std::vector<CompareEntry> CompareDirectories(const fs::path& a,
       entry.error = "not a regular file (symlink or special file), skipped";
       ++stats->errors;
     } else {
-      ++stats->files_compared;
-      if (entry.a.size != entry.b.size) {
-        entry.status = CompareStatus::kSizeDiffers;
-        ++stats->size_differs;
-      } else {
-        const FileCompareResult compared = CompareFileContents(
-            entry.a.path, entry.b.path, options.buffer_size);
-        if (!compared.error.empty()) {
-          entry.status = CompareStatus::kError;
-          entry.error = compared.error;
-          ++stats->errors;
-          log << "[ERROR] " << compared.error << '\n';
-        } else if (compared.identical) {
-          entry.status = CompareStatus::kIdentical;
-          ++stats->identical;
-          report = options.include_identical;
-        } else {
-          entry.status = CompareStatus::kContentDiffers;
-          entry.first_diff_offset = compared.first_diff_offset;
-          ++stats->content_differs;
-        }
-      }
+      // A file pair: decided below, once all pairs are known.
+      entry.status = CompareStatus::kIdentical;
+      pending.push_back(result.size());
+      ++progress.files_total;
+      if (entry.a.size == entry.b.size) progress.bytes_total += entry.a.size;
     }
 
     if (report) {
@@ -371,6 +380,50 @@ std::vector<CompareEntry> CompareDirectories(const fs::path& a,
         cover(result.back());
       }
     }
+  }
+
+  // Compare the file pairs: size first, then byte by byte.
+  progress.phase = ProgressPhase::kComparing;
+  report_progress();
+  for (const std::size_t index : pending) {
+    CompareEntry& entry = result[index];
+    ++stats->files_compared;
+    if (entry.a.size != entry.b.size) {
+      entry.status = CompareStatus::kSizeDiffers;
+      ++stats->size_differs;
+    } else {
+      const std::uintmax_t bytes_before = progress.bytes_done;
+      const FileCompareResult compared =
+          CompareFileContents(entry.a.path, entry.b.path, options.buffer_size,
+                              [&](std::uintmax_t bytes) {
+                                progress.bytes_done += bytes;
+                                report_progress();
+                              });
+      // Count the unread rest too (early stop at a difference, errors).
+      progress.bytes_done = bytes_before + entry.a.size;
+      if (!compared.error.empty()) {
+        entry.status = CompareStatus::kError;
+        entry.error = compared.error;
+        ++stats->errors;
+        log << "[ERROR] " << compared.error << '\n';
+      } else if (compared.identical) {
+        entry.status = CompareStatus::kIdentical;
+        ++stats->identical;
+      } else {
+        entry.status = CompareStatus::kContentDiffers;
+        entry.first_diff_offset = compared.first_diff_offset;
+        ++stats->content_differs;
+      }
+    }
+    ++progress.files_done;
+    report_progress();
+  }
+  progress.phase = ProgressPhase::kDone;
+  report_progress();
+  if (!options.include_identical) {
+    std::erase_if(result, [](const CompareEntry& entry) {
+      return entry.status == CompareStatus::kIdentical;
+    });
   }
 
   // Names that collided after NFC composition.

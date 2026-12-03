@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -60,11 +61,34 @@ struct CompareEntry {
   std::string error;
 };
 
+enum class ProgressPhase {
+  kScanningA,  // Listing the first directory.
+  kScanningB,  // Listing the second directory.
+  kComparing,  // Comparing file pairs.
+  kDone,
+};
+
+// Passed to CompareOptions::progress. Callbacks can be very frequent (once
+// per entry while scanning, once per read chunk while comparing), so the
+// receiver should throttle any output.
+struct CompareProgress {
+  ProgressPhase phase = ProgressPhase::kScanningA;
+  std::uint64_t entries_scanned = 0;  // In the directory being scanned.
+  int files_done = 0;                 // File pairs finished.
+  int files_total = 0;                // File pairs on both sides.
+  std::uintmax_t bytes_done = 0;      // Bytes compared (one side).
+  std::uintmax_t bytes_total = 0;     // Bytes of same-size pairs (one side).
+};
+
+using ProgressFn = std::function<void(const CompareProgress&)>;
+
 struct CompareOptions {
   // Also report identical files (default: differences only).
   bool include_identical = false;
   // Read size per file and step for the byte-by-byte comparison.
   std::size_t buffer_size = std::size_t{1} << 20;
+  // Optional progress callback.
+  ProgressFn progress;
 };
 
 struct CompareStats {
@@ -94,9 +118,11 @@ std::filesystem::path NormalizeRelativePath(
     const std::filesystem::path& relative);
 
 // Compares two files byte by byte and stops at the first difference.
-FileCompareResult CompareFileContents(const std::filesystem::path& a,
-                                      const std::filesystem::path& b,
-                                      std::size_t buffer_size);
+// |on_read| (optional) is called with the number of bytes compared per chunk.
+FileCompareResult CompareFileContents(
+    const std::filesystem::path& a, const std::filesystem::path& b,
+    std::size_t buffer_size,
+    const std::function<void(std::uintmax_t)>& on_read = {});
 
 // Walks both trees and returns the entries that differ (plus identical
 // files if |options.include_identical| is set), sorted by relative path.
