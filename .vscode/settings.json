@@ -4,6 +4,7 @@
   "cmake.ctest.testExplorerIntegrationEnabled": true,
   "C_Cpp.default.cppStandard": "c++20",
   "C_Cpp.clang_format_fallbackStyle": "Google",
+  // Column limit shared by clang-format (Google style) and gersemi (.gersemirc)
   "editor.rulers": [80],
   "files.encoding": "utf8",
   "files.insertFinalNewline": true,
