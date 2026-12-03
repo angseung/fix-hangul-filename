@@ -1,7 +1,9 @@
 # fix-hangul-filename
 
 A small Windows command-line tool that fixes **decomposed Hangul file names**.
-The executable is `fix-hangul-filename.exe`.
+The executable is `fix-hangul-filename.exe`. The repository also builds
+`compare-dirs.exe`, which compares two folder trees and writes the
+differences to CSV (see [Compare two directories](#compare-two-directories-compare-dirs)).
 
 Files created on macOS (or copied via some cloud drives, ZIP tools, NAS
 shares) store Korean names in Unicode **NFD** form, where each syllable is
@@ -100,7 +102,7 @@ cmake --build --preset msvc-release
 ctest --preset msvc-release
 ```
 
-The executable is written to `build\msvc-release\bin\fix-hangul-filename.exe`.
+The executables are written to `build\msvc-release\bin\` (`fix-hangul-filename.exe`, `compare-dirs.exe`).
 
 ### Available presets
 
@@ -144,7 +146,7 @@ cmake --preset msvc-release -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=C:/src/googlete
 cmake --install build\msvc-release
 ```
 
-Installs to `install\msvc-release\bin\fix-hangul-filename.exe`.
+Installs `fix-hangul-filename.exe` and `compare-dirs.exe` to `install\msvc-release\bin\`.
 
 ---
 
@@ -287,6 +289,67 @@ treated as `n`, so unattended runs never rename truncated entries.
   ```
 - Always review the dry-run output first, and keep a backup of important data.
 
+### Compare two directories (compare-dirs)
+
+`compare-dirs.exe` compares every file under two directories that should have
+the same folder layout (e.g. an original and its copy) and writes the
+differences to a CSV file.
+
+```text
+compare-dirs [options] <dir_a> <dir_b>
+
+Options:
+  -o, --output <file>  CSV file to write (default: compare-dirs.csv)
+  --all                Also list identical files
+  -h, --help           Show this help
+  --version            Show version
+```
+
+```bat
+compare-dirs.exe -o result.csv "D:\Original" "E:\Copy from Mac"
+```
+
+How entries are compared:
+
+1. Entries are **paired by relative path**. Hangul in every path component is
+   composed to NFC first, so an NFD name (copied from macOS) pairs with the
+   same NFC name. NFD–NFD and NFC–NFC pairs work as usual.
+2. File pairs with a **different size** are reported without being read.
+3. Files with the **same size are compared byte by byte**, stopping at the
+   first difference (no hashing; no false matches, and the first differing
+   offset is reported).
+4. A directory that exists on one side only, or that is a file on the other
+   side, is reported **once**; its contents are not listed.
+5. Symlinks/junctions are not followed and are reported as errors.
+
+The CSV is UTF-8 **with BOM** (Hangul shows correctly in Excel), CRLF line
+endings, one row per entry, sorted by relative path:
+
+| Column              | Meaning                                                         |
+|---------------------|-----------------------------------------------------------------|
+| `status`            | `identical`, `content_differs`, `size_differs`, `only_in_a`, `only_in_b`, `type_mismatch`, `error` |
+| `kind`              | `file`, `dir`, `other`, or e.g. `file/dir` for a type mismatch   |
+| `relative_path`     | Pairing key (NFC)                                               |
+| `a_path`, `b_path`  | Absolute paths as stored on disk                                |
+| `a_size`, `b_size`  | Size in bytes (files only)                                      |
+| `size_diff`         | `b_size - a_size`                                               |
+| `a_mtime`, `b_mtime`| Last modified time, ISO 8601 local time with UTC offset         |
+| `newer`             | `a`, `b` or `same`                                              |
+| `mtime_diff_sec`    | `b_mtime - a_mtime` in seconds                                  |
+| `first_diff_offset` | First differing byte (`content_differs` only)                   |
+| `name_normalized`   | `yes` if the two names differ only in NFD/NFC form              |
+| `error`             | Read errors, unreadable folders, names that collide after NFC   |
+
+The console shows a summary (files compared, identical, differences per
+status, errors).
+
+| Exit code | Meaning                                  |
+|-----------|------------------------------------------|
+| `0`       | No differences and no errors             |
+| `1`       | Differences or errors found              |
+| `2`       | Invalid arguments or directory not found |
+| `3`       | The CSV file could not be written        |
+
 ---
 
 ## 5. Development environment
@@ -376,14 +439,18 @@ Get-ChildItem "$env:USERPROFILE\.cache\pre-commit" -Recurse -Include clang-forma
 ├── .pre-commit-config.yaml       # gersemi + clang-format hooks
 ├── .vscode/
 ├── include/fix_hangul_filename/
+│   ├── dir_comparer.h            # Two-tree comparison and CSV output
 │   ├── hangul_composer.h         # NFD -> NFC Hangul composition
 │   └── name_fixer.h              # Directory scan and rename
 ├── src/
+│   ├── compare_dirs_main.cpp     # compare-dirs CLI entry point
+│   ├── dir_comparer.cpp
 │   ├── hangul_composer.cpp
 │   ├── name_fixer.cpp
 │   ├── main.cpp                  # CLI entry point (wmain on Windows)
 │   └── app.manifest              # longPathAware
 └── tests/                        # GoogleTest
+    ├── dir_comparer_test.cpp
     ├── hangul_composer_test.cpp
     └── name_fixer_test.cpp
 ```
