@@ -199,6 +199,47 @@ TEST_F(DirComparerTest, NewerSideAndTimeDifference) {
   EXPECT_NE(text.find(",b,90.000,"), std::string::npos) << text;
 }
 
+TEST_F(DirComparerTest, ReportsProgressWithTotals) {
+  Write(a_ / "same.bin", std::string(300, 's'));
+  Write(b_ / "same.bin", std::string(300, 's'));
+  Write(a_ / "diff.bin", std::string(200, 'd'));
+  Write(b_ / "diff.bin", "x" + std::string(199, 'd'));
+  Write(a_ / "size.bin", "short");
+  Write(b_ / "size.bin", "longer");
+  Write(a_ / "only_a.txt", "a");
+
+  std::vector<CompareProgress> updates;
+  CompareOptions options;
+  options.buffer_size = 64;
+  options.progress = [&updates](const CompareProgress& progress) {
+    updates.push_back(progress);
+  };
+  CompareDirectories(a_, b_, options, log_, &stats_);
+
+  ASSERT_FALSE(updates.empty());
+  EXPECT_EQ(updates.front().phase, ProgressPhase::kScanningA);
+  const CompareProgress& last = updates.back();
+  EXPECT_EQ(last.phase, ProgressPhase::kDone);
+  EXPECT_EQ(last.files_total, 3);
+  EXPECT_EQ(last.files_done, 3);
+  EXPECT_EQ(last.bytes_total, 500u);  // Same-size pairs only.
+  EXPECT_EQ(last.bytes_done, 500u);   // Including the unread rest of diff.bin.
+
+  bool saw_b = false;
+  bool saw_compare = false;
+  std::uintmax_t previous_bytes = 0;
+  for (const CompareProgress& p : updates) {
+    saw_b |= p.phase == ProgressPhase::kScanningB;
+    if (p.phase == ProgressPhase::kComparing) {
+      saw_compare = true;
+      EXPECT_GE(p.bytes_done, previous_bytes);
+      previous_bytes = p.bytes_done;
+    }
+  }
+  EXPECT_TRUE(saw_b);
+  EXPECT_TRUE(saw_compare);
+}
+
 TEST(CompareFileContentsTest, FindsDifferenceAcrossChunks) {
   const fs::path dir = fs::temp_directory_path() / "compare_dirs_chunks";
   fs::remove_all(dir);

@@ -301,6 +301,7 @@ compare-dirs [options] <dir_a> <dir_b>
 Options:
   -o, --output <file>  CSV file to write (default: compare-dirs.csv)
   --all                Also list identical files
+  --no-progress        Do not show the progress bar
   -h, --help           Show this help
   --version            Show version
 ```
@@ -340,8 +341,21 @@ endings, one row per entry, sorted by relative path:
 | `name_normalized`   | `yes` if the two names differ only in NFD/NFC form              |
 | `error`             | Read errors, unreadable folders, names that collide after NFC   |
 
-The console shows a summary (files compared, identical, differences per
-status, errors).
+While running, a tqdm-style progress line is shown on the console (stderr):
+the number of entries while each tree is scanned, then the comparison
+progress by bytes, with files done, elapsed time, estimated time left and
+read speed:
+
+```text
+Comparing  61%|████████████▎       | 18/31 files, 359.00 MiB/585.00 MiB [00:03<00:02, 98.50 MiB/s]
+```
+
+The progress line is shown only when stderr is a console, so it does not end
+up in redirected output; `--no-progress` turns it off. Errors found during
+the run are printed after the progress line (and are also in the CSV).
+
+At the end the console shows a summary (files compared, identical,
+differences per status, errors).
 
 | Exit code | Meaning                                  |
 |-----------|------------------------------------------|
