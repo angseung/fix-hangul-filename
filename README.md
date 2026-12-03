@@ -282,12 +282,49 @@ treated as `n`, so unattended runs never rename truncated entries.
 - Files that are open in another program cannot be renamed on Windows and
   are reported as `[ERROR]`. Close them and run again; already-fixed entries
   are simply not found the second time.
-- For paths longer than 260 characters, enable long paths once
-  (as Administrator):
-  ```powershell
-  New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
-  ```
+- For paths longer than 260 characters, Windows long path support must be
+  turned on; see [Long paths](#long-paths-over-260-characters).
 - Always review the dry-run output first, and keep a backup of important data.
+
+### Long paths (over 260 characters)
+
+By default, Windows programs cannot use paths longer than 260 characters
+(`MAX_PATH`). Deep folder trees copied from macOS often go over this limit,
+because NFD names are longer than the same names in NFC.
+
+Both executables declare `longPathAware` in their manifest
+(`src/app.manifest`), but Windows only honors it when the system-wide
+**`LongPathsEnabled`** setting is on. If it is off, entries in long paths are
+not found or are reported as `[ERROR]`.
+
+Check the setting (`1` = on, `0` or "property does not exist" = off):
+
+```powershell
+Get-ItemPropertyValue 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled
+```
+
+```bat
+reg query HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled
+```
+
+In `cmd`, `0x1` means on.
+
+Turn it on once, in **PowerShell as Administrator**:
+
+```powershell
+New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+```
+
+On managed PCs the same setting is also available as a group policy:
+*Computer Configuration → Administrative Templates → System → Filesystem →
+Enable Win32 long paths*. Policy may override the registry value, so ask your
+administrator if the value goes back to `0`.
+
+The setting applies to programs started after the change. Open a new
+terminal (or sign out and back in) before running the tools again.
+
+> Explorer and some other programs do not support long paths even with this
+> setting on, so files deep in a tree may still be hard to open there.
 
 ### Compare two directories (compare-dirs)
 
@@ -445,7 +482,7 @@ Get-ChildItem "$env:USERPROFILE\.cache\pre-commit" -Recurse -Include clang-forma
 
 ```text
 .
-├── CMakeLists.txt
+├── CMakeLists.txt                # project options + add_subdirectory
 ├── CMakePresets.json
 ├── .clang-format                 # Google style + include grouping
 ├── .editorconfig
@@ -457,6 +494,7 @@ Get-ChildItem "$env:USERPROFILE\.cache\pre-commit" -Recurse -Include clang-forma
 │   ├── hangul_composer.h         # NFD -> NFC Hangul composition
 │   └── name_fixer.h              # Directory scan and rename
 ├── src/
+│   ├── CMakeLists.txt            # core library + executables
 │   ├── compare_dirs_main.cpp     # compare-dirs CLI entry point
 │   ├── dir_comparer.cpp
 │   ├── hangul_composer.cpp
@@ -464,6 +502,7 @@ Get-ChildItem "$env:USERPROFILE\.cache\pre-commit" -Recurse -Include clang-forma
 │   ├── main.cpp                  # CLI entry point (wmain on Windows)
 │   └── app.manifest              # longPathAware
 └── tests/                        # GoogleTest
+    ├── CMakeLists.txt
     ├── dir_comparer_test.cpp
     ├── hangul_composer_test.cpp
     └── name_fixer_test.cpp
