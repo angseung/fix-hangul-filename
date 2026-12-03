@@ -20,6 +20,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 add_library(
   fix_hangul_filename_core
   STATIC
+  src/dir_comparer.cpp
   src/hangul_composer.cpp
   src/name_fixer.cpp
 )
@@ -64,7 +65,20 @@ if(WIN32)
   target_sources(fix_hangul_filename PRIVATE src/app.manifest)
 endif()
 
-install(TARGETS fix_hangul_filename RUNTIME DESTINATION bin)
+# Directory comparison tool: compare-dirs(.exe)
+add_executable(compare_dirs src/compare_dirs_main.cpp)
+target_link_libraries(compare_dirs PRIVATE fix_hangul_filename_core)
+target_compile_definitions(
+  compare_dirs
+  PRIVATE FIX_HANGUL_FILENAME_VERSION="${PROJECT_VERSION}"
+)
+set_target_properties(compare_dirs PROPERTIES OUTPUT_NAME compare-dirs)
+
+if(WIN32)
+  target_sources(compare_dirs PRIVATE src/app.manifest)
+endif()
+
+install(TARGETS fix_hangul_filename compare_dirs RUNTIME DESTINATION bin)
 
 # ---------------------------------------------------------------------------
 # Tests (GoogleTest + CTest)
@@ -92,6 +106,7 @@ if(BUILD_TESTING)
 
   add_executable(
     fix_hangul_filename_test
+    tests/dir_comparer_test.cpp
     tests/hangul_composer_test.cpp
     tests/name_fixer_test.cpp
   )
